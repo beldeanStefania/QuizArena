@@ -1,0 +1,29 @@
+@startuml
+title QuizArena - C4 Level 3: Game Service Components
+skinparam componentStyle rectangle
+component "ApiAuthFilter\nJWT / service-token verification" as filter
+component "GameController\nPrincipal-derived user IDs" as controller
+component "GameSessionService\nMembership / deadlines /\nanswer validation / snapshots" as service
+component "GameStateMachine\nLegal lifecycle transitions" as machine
+component "JPA repositories\nPessimistic room lock" as repositories
+component "DeadlineWorker\nScheduled deadline closure" as deadlines
+component "Outbox\nTransactional message insert" as outbox
+component "OutboxPublisher\nConfirms + acknowledgements" as publisher
+component "ScoringWorker\nRabbit delivery -> transactional scoring" as scorer
+database "Game PostgreSQL" as db
+queue "RabbitMQ" as rabbit
+queue "Kafka" as kafka
+filter --> controller
+controller --> service
+deadlines --> service
+service --> machine
+service --> repositories
+repositories --> db
+service --> outbox
+outbox --> db
+publisher --> db : locks pending messages
+publisher --> rabbit
+publisher --> kafka
+rabbit --> scorer
+scorer --> service : lock game; skip already-scored question
+@enduml

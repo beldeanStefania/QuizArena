@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuizArena</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">QuizArena<span>Live multiplayer quizzes</span></a>
+    <div id="account"></div>
+  </header>
+  <nav aria-label="Applications">
+    <button data-app="host">Host a quiz</button>
+    <button data-app="player">Join a game</button>
+    <button data-app="results">Results &amp; analytics</button>
+  </nav>
+  <p id="error" role="alert" hidden></p>
+  <main id="app"><p>Loading QuizArena...</p></main>
+  <footer>Plain Spring MVC · RabbitMQ · Kafka · Redis · AWS Lambda</footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

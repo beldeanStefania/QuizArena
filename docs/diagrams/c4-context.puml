@@ -1,0 +1,17 @@
+@startuml
+title QuizArena - C4 Level 1: System Context
+skinparam componentStyle rectangle
+actor "Quiz host" as host
+actor "Player" as player
+rectangle "QuizArena\n<<Software System>>\nAuthor quizzes, play live rooms,\nview rankings and reports" as arena
+rectangle "Keycloak\n<<External Identity System>>\nOIDC authentication" as idp
+rectangle "AWS Lambda\n<<External FaaS>>\nPost-game report execution" as lambda
+host --> arena : HTTPS / browser
+player --> arena : HTTPS / browser
+arena --> idp : JWT verification / OIDC
+arena --> lambda : Invoke completed-game report
+note bottom of arena
+Local demo uses HTTP on loopback.
+LocalStack emulates AWS Lambda locally.
+end note
+@enduml

@@ -1,0 +1,32 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101523; color: #eef2ff; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header, nav, main, footer { max-width: 1150px; margin: auto; padding: 1.3rem 2rem; }
+header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #29334a; }
+.brand { color: #b7a3ff; font-size: 1.7rem; font-weight: 850; text-decoration: none; }
+.brand span { display: block; font-size: .75rem; color: #9daac7; font-weight: 500; }
+nav, #account { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+button, input, select, textarea { font: inherit; border-radius: .6rem; padding: .75rem 1rem; }
+button { cursor: pointer; border: 0; background: #a38aff; color: #171126; font-weight: 700; }
+button:hover { filter: brightness(1.13); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+input, textarea, select { display: block; width: 100%; margin: .4rem 0 1rem; background: #111827; border: 1px solid #475569; color: white; }
+input[type=radio] { display: inline; width: auto; }
+section, article { background: #1a2235; padding: 1.5rem; border: 1px solid #303d57; border-radius: 1rem; margin-bottom: 1rem; }
+.hero { background: radial-gradient(ellipse at top right, #453274, #1a2235); padding: 3rem; }
+h1 { font-size: clamp(2.3rem, 6vw, 4.5rem); line-height: 1.1; margin: 1rem 0; }
+h2 { margin-top: 0; }
+.eyebrow, .muted, footer { color: #abb9d4; }
+.eyebrow { letter-spacing: .15em; font-size: .8rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1rem; }
+.room-code { font-size: 2.5rem; letter-spacing: .15em; color: #c8b7ff; font-weight: 800; }
+.options button { min-height: 5rem; background: #304466; color: white; }
+.options button.correct { outline: 3px solid #52d8a2; }
+.row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+li { padding: .6rem; }
+#error { max-width: 1086px; margin: 1rem auto; padding: 1rem; color: #ffe3e3; background: #6b2539; border-radius: .5rem; }
+.timer { color: #ffd786; font-size: 1.4rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .8rem; text-align: left; border-bottom: 1px solid #36435b; }
+a { color: #c7b5ff; }
+@media (max-width: 600px) { header, nav, main, footer { padding: 1rem; } .hero { padding: 1.5rem; } }

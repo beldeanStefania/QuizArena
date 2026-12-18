@@ -1,0 +1,117 @@
+{
+  "realm": "quizarena",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      { "name": "host" },
+      { "name": "player" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "quizarena-web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/"],
+      "webOrigins": ["http://localhost:8080"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "quizarena-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "quizarena-smoke",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-smoke-client-only",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "quizarena-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "quizarena-smoke-player",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-smoke-player-only",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "quizarena-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "host",
+      "enabled": true,
+      "firstName": "Quiz",
+      "lastName": "Host",
+      "email": "host@example.test",
+      "emailVerified": true,
+      "credentials": [{"type": "password", "value": "host-local-only", "temporary": false}],
+      "realmRoles": ["host", "player"]
+    },
+    {
+      "username": "player1",
+      "enabled": true,
+      "firstName": "Player",
+      "lastName": "One",
+      "email": "player1@example.test",
+      "emailVerified": true,
+      "credentials": [{"type": "password", "value": "player1-local-only", "temporary": false}],
+      "realmRoles": ["player"]
+    },
+    {
+      "username": "player2",
+      "enabled": true,
+      "firstName": "Player",
+      "lastName": "Two",
+      "email": "player2@example.test",
+      "emailVerified": true,
+      "credentials": [{"type": "password", "value": "player2-local-only", "temporary": false}],
+      "realmRoles": ["player"]
+    },
+    {
+      "username": "service-account-quizarena-smoke",
+      "enabled": true,
+      "serviceAccountClientId": "quizarena-smoke",
+      "realmRoles": ["host", "player"]
+    },
+    {
+      "username": "service-account-quizarena-smoke-player",
+      "enabled": true,
+      "serviceAccountClientId": "quizarena-smoke-player",
+      "realmRoles": ["player"]
+    }
+  ]
+}

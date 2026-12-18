@@ -1,0 +1,5 @@
+{
+  "host": "/mf/host/app.js",
+  "player": "/mf/player/app.js",
+  "results": "/mf/results/app.js"
+}

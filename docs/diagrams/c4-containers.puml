@@ -1,0 +1,46 @@
+@startuml
+title QuizArena - C4 Level 2: Containers
+skinparam componentStyle rectangle
+actor User
+package "QuizArena" {
+  component "Browser shell\n<<JavaScript app>>" as shell
+  component "Host / Player / Results\n<<Independently deployed JS micro-frontends>>" as mf
+  component "Nginx\n<<Reverse proxy / load balancer>>" as nginx
+  component "API Gateway x2\n<<Spring MVC / Tomcat>>" as gateway
+  component "Quiz Service\n<<Spring MVC / Tomcat>>" as quiz
+  component "Game Service\n<<Spring MVC / Tomcat>>" as game
+  component "Notification Service x2\n<<Spring MVC / Tomcat>>" as notification
+  component "Analytics Service\n<<Spring MVC / Tomcat>>" as analytics
+  database "Quiz PostgreSQL" as qdb
+  database "Game PostgreSQL\nstate + transactional outbox" as gdb
+  database "Analytics PostgreSQL\ninbox + reports" as adb
+  queue "RabbitMQ\ndurable jobs + DLQ" as rabbit
+  queue "Kafka\narena.events / 3 partitions" as kafka
+  database "Redis\nPub/Sub (ephemeral)" as redis
+}
+component "Keycloak" as idp
+component "AWS Lambda\n(LocalStack in Compose)" as lambda
+User --> shell
+shell --> mf : runtime ES module imports
+shell --> idp : OIDC Code + PKCE
+mf --> nginx : REST + authenticated SSE
+nginx --> gateway : round robin
+gateway --> quiz : REST / JWT
+gateway --> game : REST / JWT
+gateway --> notification : SSE / JWT
+gateway --> analytics : REST / JWT
+quiz --> qdb
+game --> gdb
+game --> quiz : private question snapshot
+game --> rabbit : outbox -> scoring + notifications
+rabbit --> game : scoring jobs / manual ACK
+rabbit --> notification : lifecycle delivery
+game --> kafka : outbox -> retained lifecycle/answer events
+kafka --> analytics : durable consumer group
+analytics --> adb
+analytics --> lambda : AWS SDK invocation
+notification --> redis : publish / subscribe
+notification --> game : private membership check
+analytics --> game : private membership check
+gateway ..> idp : verify signature, issuer, audience, expiry
+@enduml

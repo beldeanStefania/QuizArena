@@ -1,0 +1,16 @@
+@startuml
+title QuizArena - Game lifecycle
+[*] --> LOBBY : create room + quiz snapshots
+LOBBY --> QUESTION_ACTIVE : host starts / at least one player
+QUESTION_ACTIVE --> QUESTION_CLOSED : server deadline reached\nqueue scoring
+QUESTION_CLOSED --> QUESTION_CLOSED : RabbitMQ scoring\nidempotent, mark scored
+QUESTION_CLOSED --> LEADERBOARD : host advances / scoring complete
+LEADERBOARD --> QUESTION_ACTIVE : host continues / questions remain
+LEADERBOARD --> FINISHED : host continues / last question
+FINISHED --> [*] : asynchronous Lambda report
+note right of QUESTION_ACTIVE
+One accepted answer per player/question.
+Server timestamps determine acceptance.
+Correct answer IDs are hidden.
+end note
+@enduml

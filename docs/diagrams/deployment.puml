@@ -1,0 +1,41 @@
+@startuml
+title QuizArena - UML local deployment
+node "User device" {
+  artifact "Browser\nshell + remote ES modules"
+}
+node "Docker host" {
+  node "Public loopback endpoint :8080" {
+    artifact "Nginx edge"
+  }
+  node "Private Compose network" {
+    node "Tomcat / Java 21" {
+      artifact "Gateway WAR x2"
+      artifact "Quiz WAR"
+      artifact "Game WAR"
+      artifact "Notification WAR x2"
+      artifact "Analytics WAR"
+    }
+    node "Static Nginx containers" {
+      artifact "Shell UI"
+      artifact "Host UI"
+      artifact "Player UI"
+      artifact "Results UI"
+    }
+    database "PostgreSQL x3\nseparate named volumes"
+    queue "RabbitMQ\npersistent volume"
+    queue "Kafka KRaft\npersistent volume"
+    database "Redis"
+    artifact "Keycloak\npersistent development volume"
+    node "LocalStack Lambda provider" {
+      artifact "Report Lambda runtime\ncreated on invocation"
+    }
+  }
+}
+"Browser\nshell + remote ES modules" --> "Nginx edge"
+"Nginx edge" --> "Gateway WAR x2"
+note bottom
+Only edge is published. Internal services validate JWTs as well.
+Production replaces local HTTP with TLS, managed secrets,
+durable identity DB, migrations and replicated infrastructure.
+end note
+@enduml

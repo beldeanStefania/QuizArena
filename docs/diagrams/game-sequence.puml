@@ -1,0 +1,50 @@
+@startuml
+title QuizArena - Answer, score, notify and report sequence
+actor Player
+participant "Nginx / Gateway" as Gateway
+participant "Game Service" as Game
+database "Game DB / outbox" as DB
+participant "Outbox Publisher" as Publisher
+queue RabbitMQ
+participant "Scoring Worker" as Scorer
+participant "Notification replica A" as NA
+participant Redis
+participant "Notification replica B" as NB
+queue Kafka
+participant Analytics
+participant "AWS Lambda" as Lambda
+Player -> Gateway : POST answer (Bearer JWT)
+Gateway -> Game : forward authenticated request
+Game -> Game : identity, membership, deadline,\noption and duplicate validation
+Game -> DB : transaction: answer + AnswerAccepted outbox
+DB --> Game : commit
+Game --> Player : accepted game view (no answer key)
+Game -> DB : deadline transaction:\nclose question + ScoreQuestion outbox
+Publisher -> DB : fetch pending messages
+Publisher -> RabbitMQ : ScoreQuestion (durable, publisher confirm)
+RabbitMQ -> Scorer : deliver
+Scorer -> Game : transactional scoring
+Game -> DB : lock room; score once;\nmark question scored + outbox
+Game --> Scorer : committed
+Scorer -> RabbitMQ : ACK
+Publisher -> RabbitMQ : QuestionScored notification
+RabbitMQ -> NA : consume
+NA -> Redis : PUBLISH arena.live
+Redis -> NA : fan-out
+Redis -> NB : fan-out
+NB --> Gateway : SSE game event
+Gateway --> Player : live notification
+Player -> Gateway : fetch authoritative game state
+Publisher -> Kafka : lifecycle events, key=gameId
+Kafka -> Analytics : consume and deduplicate
+Analytics -> Analytics : persist event, then commit offset
+... host shows leaderboard, then finishes game ...
+Publisher -> Kafka : GameFinished
+Kafka -> Analytics : immutable completed summary
+Analytics -> Lambda : invoke report function
+Lambda --> Analytics : ranked JSON report
+Analytics -> Analytics : persist report
+Player -> Gateway : GET game report
+Gateway -> Analytics : authorized member request
+Analytics --> Player : report
+@enduml

@@ -1,0 +1,318 @@
+name: quizarena
+
+x-auth: &auth
+  OIDC_ISSUER: http://localhost:8080/auth/realms/quizarena
+  OIDC_JWKS_URL: http://keycloak:8080/auth/realms/quizarena/protocol/openid-connect/certs
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-dev-internal-token-change-me}
+
+x-messaging: &messaging
+  RABBITMQ_URL: amqp://arena:${RABBITMQ_PASSWORD:-arena-local-only}@rabbitmq:5672/%2f
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+x-backend: &backend
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 20
+    start_period: 60s
+
+x-gateway: &gateway
+  <<: *backend
+  build:
+    context: .
+    dockerfile: backend/api-gateway/Dockerfile
+  depends_on:
+    keycloak:
+      condition: service_healthy
+    quiz-service:
+      condition: service_healthy
+    game-service:
+      condition: service_healthy
+    analytics-service:
+      condition: service_healthy
+    notification-service:
+      condition: service_healthy
+    notification-service-2:
+      condition: service_healthy
+
+x-notification: &notification
+  <<: *backend
+  build:
+    context: .
+    dockerfile: backend/notification-service/Dockerfile
+  environment:
+    <<: [*auth, *messaging]
+    REDIS_URL: redis://redis:6379
+    GAME_SERVICE_URL: http://game-service:8080
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    game-service:
+      condition: service_healthy
+
+services:
+  nginx:
+    image: nginx:1.28-alpine
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      api-gateway-2:
+        condition: service_healthy
+      shell-ui:
+        condition: service_started
+      host-ui:
+        condition: service_started
+      player-ui:
+        condition: service_started
+      results-ui:
+        condition: service_started
+    restart: unless-stopped
+
+  api-gateway:
+    <<: *gateway
+    environment:
+      <<: *auth
+      QUIZ_SERVICE_URL: http://quiz-service:8080
+      GAME_SERVICE_URL: http://game-service:8080
+      NOTIFICATION_SERVICE_URL: http://notification-service:8080
+      ANALYTICS_SERVICE_URL: http://analytics-service:8080
+
+  api-gateway-2:
+    <<: *gateway
+    environment:
+      <<: *auth
+      QUIZ_SERVICE_URL: http://quiz-service:8080
+      GAME_SERVICE_URL: http://game-service:8080
+      NOTIFICATION_SERVICE_URL: http://notification-service-2:8080
+      ANALYTICS_SERVICE_URL: http://analytics-service:8080
+
+  quiz-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: quizarena
+      POSTGRES_USER: quizarena
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+    volumes:
+      - quiz-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quizarena -d quizarena"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  quiz-service:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/quiz-service/Dockerfile
+    environment:
+      <<: *auth
+      DB_URL: jdbc:postgresql://quiz-db:5432/quizarena
+      DB_USER: quizarena
+      DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+    depends_on:
+      quiz-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  game-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: gamearena
+      POSTGRES_USER: gamearena
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+    volumes:
+      - game-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gamearena -d gamearena"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  game-service:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/game-service/Dockerfile
+    environment:
+      <<: [*auth, *messaging]
+      DB_URL: jdbc:postgresql://game-db:5432/gamearena
+      DB_USER: gamearena
+      DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+      QUIZ_SERVICE_URL: http://quiz-service:8080
+    depends_on:
+      game-db:
+        condition: service_healthy
+      quiz-service:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+
+  notification-service:
+    <<: *notification
+
+  notification-service-2:
+    <<: *notification
+
+  analytics-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_USER: analytics
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analytics -d analytics"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  analytics-service:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/analytics-service/Dockerfile
+    environment:
+      <<: [*auth, *messaging]
+      DB_URL: jdbc:postgresql://analytics-db:5432/analytics
+      DB_USER: analytics
+      DB_PASSWORD: ${DB_PASSWORD:-local-dev-only}
+      GAME_SERVICE_URL: http://game-service:8080
+      LAMBDA_ENDPOINT: http://localstack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      localstack:
+        condition: service_healthy
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: arena
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-arena-local-only}
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.1.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  kafka-init:
+    image: apache/kafka:4.1.0
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "arena.events", "--partitions", "3", "--replication-factor", "1", "--config", "retention.ms=604800000"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.2
+    command: ["start-dev", "--import-realm", "--http-relative-path=/auth"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-local-only}
+      KC_HOSTNAME: http://localhost:8080/auth
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./infrastructure/keycloak/quizarena-realm.json:/opt/keycloak/data/import/quizarena-realm.json:ro
+      - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/9000; printf \"GET /auth/health/ready HTTP/1.0\\r\\n\\r\\n\" >&3; grep -q \"200\" <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  localstack:
+    image: localstack/localstack:4.10.0
+    environment:
+      SERVICES: lambda,iam,logs
+      AWS_DEFAULT_REGION: us-east-1
+      LAMBDA_DOCKER_NETWORK: quizarena_default
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./infrastructure/localstack/init.sh:/etc/localstack/init/ready.d/init.sh:ro
+      - ./functions/game-report:/opt/game-report:ro
+    healthcheck:
+      test: ["CMD-SHELL", "awslocal lambda get-function --function-name quizarena-game-report >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  shell-ui:
+    build:
+      context: frontend
+      args:
+        APP: shell
+  host-ui:
+    build:
+      context: frontend
+      args:
+        APP: host
+  player-ui:
+    build:
+      context: frontend
+      args:
+        APP: player
+  results-ui:
+    build:
+      context: frontend
+      args:
+        APP: results
+
+volumes:
+  quiz-db-data:
+  game-db-data:
+  analytics-db-data:
+  rabbit-data:
+  kafka-data:
+  keycloak-data:
